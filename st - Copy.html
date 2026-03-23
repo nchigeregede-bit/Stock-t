@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stock Taker</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#000000">
+  <style>
+    body {
+      background-color: grey;
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      color: white;
+    }
+    h1 {
+      text-align: center;
+      color: white;
+    }
+    .controls {
+      margin-bottom: 20px;
+    }
+    input, button {
+      padding: 10px;
+      margin: 5px;
+      border-radius: 5px;
+      border: none;
+    }
+    #addBtn {
+      background-color: blue;
+      color: white;
+    }
+    .updateBtn {
+      background-color: green;
+      color: white;
+    }
+    .deleteBtn {
+      background-color: red;
+      color: white;
+    }
+    .plusBtn, .minusBtn {
+      background-color: blue;
+      color: white;
+      font-weight: bold;
+      padding: 5px 10px;
+      margin: 0 5px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    #settings {
+      background-color: #444;
+      padding: 10px;
+      margin-top: 20px;
+      border-radius: 5px;
+    }
+    #itemList {
+      margin-top: 20px;
+    }
+    .item {
+      background-color: #555;
+      padding: 10px;
+      margin: 5px 0;
+      border-radius: 5px;
+    }
+    #searchBar {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .alertBox {
+      background-color: #ff4444;
+      color: white;
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Stock Taker</h1>
+
+  <div class="controls">
+    <input type="text" id="itemName" placeholder="Item Name">
+    <input type="number" id="itemQty" placeholder="Quantity">
+    <input type="number" id="itemThreshold" placeholder="Threshold">
+    <button id="addBtn">Add Item</button>
+  </div>
+
+  <input type="text" id="searchBar" placeholder="Search items...">
+
+  <div id="alerts"></div>
+  <div id="itemList"></div>
+
+  <div id="settings">
+    <h3>Settings</h3>
+    <label>Notification Interval (seconds): </label>
+    <input type="number" id="notifInterval" value="30">
+    <button class="updateBtn" onclick="updateSettings()">Save Settings</button>
+  </div>
+
+  <script>
+    let items = JSON.parse(localStorage.getItem('stockItems')) || [];
+    let notifInterval = localStorage.getItem('notifInterval') || 30;
+    let notifTimer;
+
+    function saveItems() {
+      localStorage.setItem('stockItems', JSON.stringify(items));
+      renderItems();
+    }
+
+    function addItem() {
+      const name = document.getElementById('itemName').value;
+      const qty = parseInt(document.getElementById('itemQty').value);
+      const threshold = parseInt(document.getElementById('itemThreshold').value);
+
+      if (!name || isNaN(qty) || isNaN(threshold)) return;
+
+      items.push({ name, qty, threshold });
+      saveItems();
+    }
+
+    function deleteItem(index) {
+      items.splice(index, 1);
+      saveItems();
+    }
+
+    function increaseQty(index) {
+      items[index].qty++;
+      saveItems();
+    }
+
+    function decreaseQty(index) {
+      if (items[index].qty > 0) {
+        items[index].qty--;
+        saveItems();
+      }
+    }
+
+    function renderItems() {
+      const list = document.getElementById('itemList');
+      list.innerHTML = '';
+      const search = document.getElementById('searchBar').value.toLowerCase();
+
+      items.forEach((item, index) => {
+        if (item.name.toLowerCase().includes(search)) {
+          const div = document.createElement('div');
+          div.className = 'item';
+          div.innerHTML = `
+            <strong>${item.name}</strong><br>
+            Quantity: ${item.qty} 
+            <button class="minusBtn" onclick="decreaseQty(${index})">-</button>
+            <button class="plusBtn" onclick="increaseQty(${index})">+</button>
+            | Threshold: ${item.threshold}<br>
+            <button class="deleteBtn" onclick="deleteItem(${index})">Delete</button>
+          `;
+          list.appendChild(div);
+        }
+      });
+    }
+
+    function checkThresholds() {
+      const alertsDiv = document.getElementById('alerts');
+      alertsDiv.innerHTML = '';
+      items.forEach(item => {
+        if (item.qty < item.threshold) {
+          const alert = document.createElement('div');
+          alert.className = 'alertBox';
+          alert.textContent = `⚠️ Shortage Alert: ${item.name} is below threshold!`;
+          alertsDiv.appendChild(alert);
+        }
+      });
+    }
+
+    function updateSettings() {
+      notifInterval = document.getElementById('notifInterval').value;
+      localStorage.setItem('notifInterval', notifInterval);
+      clearInterval(notifTimer);
+      notifTimer = setInterval(checkThresholds, notifInterval * 1000);
+    }
+
+    document.getElementById('addBtn').addEventListener('click', addItem);
+    document.getElementById('searchBar').addEventListener('input', renderItems);
+
+    // Initialize
+    renderItems();
+    notifTimer = setInterval(checkThresholds, notifInterval * 1000);
+
+    // Register service worker for PWA
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("service-worker.js")
+        .then(() => console.log("Service Worker registered"))
+        .catch(error => console.error("Service Worker registration failed:", error));
+    }
+  </script>
+</body>
+</html>
